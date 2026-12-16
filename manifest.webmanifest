@@ -1,6 +1,6 @@
 {
-  "name": "Controle Uber",
-  "short_name": "Controle Uber",
+  "name": "Controle do Motorista",
+  "short_name": "Controle Motorista",
   "description": "Controle de turnos, km, ganhos e gasto com gasolina",
   "lang": "pt-BR",
   "start_url": "./index.html",
