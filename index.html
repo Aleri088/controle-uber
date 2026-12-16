@@ -173,13 +173,9 @@ const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','de
 const pn=v=>{if(v===''||v==null)return NaN;return Number(String(v).replace(/\./g,'').replace(',','.'))};
 const pdec=v=>{if(v===''||v==null)return NaN;const s=String(v);return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
 
-// Dados de exemplo vindos da sua planilha (aba CONTROLE)
-const SEED=[
- {id:'s1',date:'2026-09-23',start:'12:20',end:'16:45',kmIni:167768,kmFim:167862,valor:148.31,outros:0,kml:12,preco:5.89,obs:''},
- {id:'s2',date:'2026-10-06',start:'16:14',end:'19:52',kmIni:168437,kmFim:168514,valor:130.12,outros:0,kml:12,preco:5.89,obs:''}
-];
-let db={cfg:{kml:12,preco:5.89,meta:150},shifts:[]};
-try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s);else db.shifts=SEED.slice()}catch(e){db.shifts=SEED.slice()}
+// Cada pessoa começa com o app vazio; quem já usa mantém os próprios dados.
+let db={cfg:{kml:12,preco:5.89,meta:150},shifts:[]},firstRun=false;
+try{const s=localStorage.getItem(KEY);if(s)db=JSON.parse(s);else firstRun=true}catch(e){firstRun=true}
 db.cfg=Object.assign({kml:12,preco:5.89,meta:150},db.cfg||{});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Não foi possível salvar')}};
 
@@ -215,7 +211,7 @@ function renderTurno(){
       <div class="lbl">Pronto para rodar?</div>
       <div class="big" style="margin:4px 0 6px">Iniciar turno</div>
       <label for="iKm" class="lbl">KM inicial do painel</label>
-      <input id="iKm" type="number" inputmode="numeric" placeholder="${last?esc(last.kmFim):'ex.: 168514'}" style="background:#fff;color:#101418;border-color:#e0c240">
+      <input id="iKm" type="number" inputmode="numeric" placeholder="${last?esc(last.kmFim):'ex.: 85000'}" style="background:#fff;color:#101418;border-color:#e0c240">
       <div class="row">
         <div><label for="iData" class="lbl">Data</label><input id="iData" type="date" value="${today()}" style="background:#fff;color:#101418;border-color:#e0c240"></div>
         <div><label for="iHora" class="lbl">Início</label><input id="iHora" type="time" value="${nowHM()}" style="background:#fff;color:#101418;border-color:#e0c240"></div>
@@ -391,7 +387,24 @@ function render(){
   if(tab==='res')renderRes();
   if(tab==='cfg')renderCfg();
 }
+function welcome(){
+  $('#dlgForm').innerHTML=`<h2 style="margin-top:0">Bem-vindo!</h2>
+   <p class="lbl" style="margin-top:0">Antes de começar, informe os dados do <b>seu</b> carro. Dá para mudar depois em Ajustes.</p>
+   <label for="wKml">Quantos km o carro faz por litro?</label>
+   <input id="wKml" inputmode="decimal" placeholder="ex.: 11,5">
+   <label for="wPre">Preço do litro do combustível (R$)</label>
+   <input id="wPre" inputmode="decimal" placeholder="ex.: 6,19">
+   <label for="wMeta">Meta de lucro líquido por dia (R$) — opcional</label>
+   <input id="wMeta" inputmode="decimal" placeholder="ex.: 150">
+   <button type="button" class="pri" id="wOk" style="margin-top:16px">Começar a usar</button>`;
+  $('#wOk').onclick=()=>{const k=pdec($('#wKml').value),p=pdec($('#wPre').value),m=pdec($('#wMeta').value);
+    if(!(k>0)){toast('Informe quantos km o carro faz por litro');return}
+    if(!(p>0)){toast('Informe o preço do litro');return}
+    db.cfg={kml:k,preco:p,meta:m>0?m:0};save();firstRun=false;$('#dlg').close();render();toast('Tudo pronto. Boas corridas!')};
+  $('#dlg').showModal();
+}
 render();
+if(firstRun)welcome();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
