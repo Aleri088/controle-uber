@@ -305,7 +305,8 @@ function renderHist(){
     return `<div class="row" style="justify-content:space-between;align-items:baseline;margin:18px 2px 8px"><b style="flex:none">${MES[m-1]} ${y}</b><span class="lbl" style="flex:none">${t.n} turnos · líquido <b class="${t.liq>=0?'pos':'neg'}">${brl(t.liq)}</b></span></div>`+g[k].map(itemHTML).join('')}).join('');
   $('#histBox').querySelectorAll('.item').forEach(e=>{const f=()=>openForm(db.shifts.find(s=>s.id===e.dataset.id));e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
 }
-// ---- RESUMO ----
+
+  // ---- RESUMO ----
 let per='mes';
 const PERS=[['sem','Últimos 7 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Tudo']];
 function inPer(s){const d=parseD(s.date),n=new Date(),t0=parseD(today());
@@ -371,7 +372,8 @@ function ask(msg,okTxt,fn){
   $('#dlgForm').innerHTML=`<p style="font-size:17px;margin-top:0">${esc(msg)}</p><div class="row"><button type="button" class="ghost" id="aNo">Voltar</button><button type="button" class="danger" id="aOk">${esc(okTxt)}</button></div>`;
   $('#aNo').onclick=()=>$('#dlg').close();$('#aOk').onclick=()=>{$('#dlg').close();fn()};$('#dlg').showModal()}
 $('#btnManual').onclick=()=>openForm(null);
-// ---- AJUSTES ----
+
+  // ---- AJUSTES ----
 function renderCfg(){$('#cKml').value=db.cfg.kml;$('#cPreco').value=db.cfg.preco;$('#cMeta').value=db.cfg.meta}
 $('#btnSaveCfg').onclick=()=>{const k=pdec($('#cKml').value),p=pdec($('#cPreco').value),m=pdec($('#cMeta').value);
   if(!(k>0)||!(p>0)){toast('Informe consumo e preço válidos');return}
