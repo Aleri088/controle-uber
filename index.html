@@ -306,7 +306,7 @@ function renderHist(){
   $('#histBox').querySelectorAll('.item').forEach(e=>{const f=()=>openForm(db.shifts.find(s=>s.id===e.dataset.id));e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
 }
 
-  // ---- RESUMO ----
+// ---- RESUMO ----
 let per='mes';
 const PERS=[['sem','Últimos 7 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Tudo']];
 function inPer(s){const d=parseD(s.date),n=new Date(),t0=parseD(today());
@@ -373,7 +373,7 @@ function ask(msg,okTxt,fn){
   $('#aNo').onclick=()=>$('#dlg').close();$('#aOk').onclick=()=>{$('#dlg').close();fn()};$('#dlg').showModal()}
 $('#btnManual').onclick=()=>openForm(null);
 
-  // ---- AJUSTES ----
+// ---- AJUSTES ----
 function renderCfg(){$('#cKml').value=db.cfg.kml;$('#cPreco').value=db.cfg.preco;$('#cMeta').value=db.cfg.meta}
 $('#btnSaveCfg').onclick=()=>{const k=pdec($('#cKml').value),p=pdec($('#cPreco').value),m=pdec($('#cMeta').value);
   if(!(k>0)||!(p>0)){toast('Informe consumo e preço válidos');return}
