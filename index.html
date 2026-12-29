@@ -187,8 +187,9 @@ function calc(s){
   const litros=km/s.kml;                 // KM RODADOS / KM/L
   const gas=litros*s.preco;              // LITROS × GASOLINA = GASTO POR DIA
   const outros=s.outros||0;
-  const liq=(s.valor||0)-(isFinite(gas)?gas:0)-outros; // SALDO LÍQUIDO
-  return{km,min,litros,gas,outros,liq,rpk:(s.valor||0)/km,rph:min>0?liq/(min/60):NaN};
+  const total=(s.valor||0)+(s.valor2||0); // soma dos dois apps, quando rodou em mais de um
+  const liq=total-(isFinite(gas)?gas:0)-outros; // SALDO LÍQUIDO
+  return{km,min,litros,gas,outros,total,liq,rpk:total/km,rph:min>0?liq/(min/60):NaN};
 }
 const hm=m=>isFinite(m)?Math.floor(m/60)+'h'+pad(Math.round(m%60)):'—';
 const active=()=>db.shifts.find(s=>!s.end);
@@ -236,17 +237,23 @@ function renderTurno(){
         <div><label for="fKm">KM final</label><input id="fKm" type="number" inputmode="numeric" placeholder="${num(a.kmIni)}"></div>
         <div><label for="fHora">Término</label><input id="fHora" type="time" value="${nowHM()}"></div>
       </div>
-      <label for="fVal">Valor recebido no app (R$)</label>
+      <label for="fVal">Valor recebido${a.valor2?' (app 1)':''}</label>
       <input id="fVal" type="text" inputmode="decimal" placeholder="0,00">
+      <div id="fVal2Wrap" ${a.valor2?'':'hidden'}>
+        <label for="fVal2">Valor recebido (app 2)</label>
+        <input id="fVal2" type="text" inputmode="decimal" placeholder="0,00" value="${a.valor2?esc(String(a.valor2).replace('.',',')):''}">
+      </div>
+      <button type="button" class="ghost" id="btnAddApp2" style="width:100%;margin:4px 0 10px" ${a.valor2?'hidden':''}>+ Rodou em outro app também (soma os dois valores)</button>
       <label for="fOut">Outros gastos do dia (R$) — lanche, lavagem, pedágio…</label>
       <input id="fOut" type="text" inputmode="decimal" placeholder="0,00">
       <div class="prev" id="fPrev"></div>
       <button class="pri" id="btnEnd" style="margin-top:14px">Finalizar e salvar</button>
       <div class="row" style="margin-top:10px"><button class="ghost" id="btnEditA">Corrigir início</button><button class="danger" id="btnCancelA">Cancelar turno</button></div>
     </div>`;
-    const draft=()=>Object.assign({},a,{kmFim:pn($('#fKm').value),end:$('#fHora').value,valor:pdec($('#fVal').value)||0,outros:pdec($('#fOut').value)||0});
+    const draft=()=>Object.assign({},a,{kmFim:pn($('#fKm').value),end:$('#fHora').value,valor:pdec($('#fVal').value)||0,valor2:$('#fVal2Wrap').hidden?0:(pdec($('#fVal2').value)||0),outros:pdec($('#fOut').value)||0});
     const upd=()=>{$('#fPrev').innerHTML=prevHTML(draft())};
-    ['#fKm','#fHora','#fVal','#fOut'].forEach(i=>$(i).oninput=upd);upd();
+    ['#fKm','#fHora','#fVal','#fVal2','#fOut'].forEach(i=>$(i).oninput=upd);upd();
+    $('#btnAddApp2').onclick=()=>{$('#fVal2Wrap').hidden=false;$('#btnAddApp2').hidden=true;$('#fVal2').focus();upd()};
     $('#btnEnd').onclick=()=>{const d=draft();
       if(!(d.kmFim>d.kmIni)){toast('KM final precisa ser maior que o inicial');return}
       if(!d.end){toast('Informe o horário de término');return}
@@ -269,7 +276,7 @@ function tick(){const a=active(),e=$('#elapsed');if(!a||!e)return;
 setInterval(tick,30000);
 
 function sum(list){const t={n:list.length,valor:0,gas:0,outros:0,liq:0,km:0,min:0,litros:0};
-  list.forEach(s=>{const c=calc(s);t.valor+=s.valor||0;t.gas+=c.gas||0;t.outros+=c.outros;t.liq+=c.liq;t.km+=c.km||0;t.min+=c.min||0;t.litros+=c.litros||0});return t}
+  list.forEach(s=>{const c=calc(s);t.valor+=c.total||0;t.gas+=c.gas||0;t.outros+=c.outros;t.liq+=c.liq;t.km+=c.km||0;t.min+=c.min||0;t.litros+=c.litros||0});return t}
 
 function renderHoje(){
   const l=done().filter(s=>s.date===today()),t=sum(l),meta=db.cfg.meta||0,p=meta?Math.min(100,Math.max(0,t.liq/meta*100)):0;
@@ -289,7 +296,7 @@ function renderHoje(){
 function itemHTML(s){const c=calc(s),d=parseD(s.date);
   return `<div class="card item" data-id="${esc(s.id)}" role="button" tabindex="0">
     <div><b>${WD[d.getDay()]}, ${esc(fmtD(s.date))}</b><div class="sub">${esc(s.start)}–${esc(s.end)} · ${hm(c.min)} · ${num(c.km)} km · ${brl(c.rpk)}/km</div>
-    <div class="sub">Recebido ${brl(s.valor)} · Gasolina ${brl(c.gas)}${c.outros?' · Outros '+brl(c.outros):''}</div></div>
+    <div class="sub">Recebido ${brl(c.total)}${s.valor2?` (app1 ${brl(s.valor)} + app2 ${brl(s.valor2)})`:''} · Gasolina ${brl(c.gas)}${c.outros?' · Outros '+brl(c.outros):''}</div></div>
     <div class="net ${c.liq>=0?'pos':'neg'}">${brl(c.liq)}</div></div>`}
 function renderHist(){
   const l=done();if(!l.length){$('#histBox').innerHTML='<div class="empty">Nenhum turno ainda. Inicie um na aba Turno.</div>';return}
@@ -298,7 +305,6 @@ function renderHist(){
     return `<div class="row" style="justify-content:space-between;align-items:baseline;margin:18px 2px 8px"><b style="flex:none">${MES[m-1]} ${y}</b><span class="lbl" style="flex:none">${t.n} turnos · líquido <b class="${t.liq>=0?'pos':'neg'}">${brl(t.liq)}</b></span></div>`+g[k].map(itemHTML).join('')}).join('');
   $('#histBox').querySelectorAll('.item').forEach(e=>{const f=()=>openForm(db.shifts.find(s=>s.id===e.dataset.id));e.onclick=f;e.onkeydown=ev=>{if(ev.key==='Enter')f()}});
 }
-
 // ---- RESUMO ----
 let per='mes';
 const PERS=[['sem','Últimos 7 dias'],['mes','Este mês'],['mesant','Mês passado'],['ano','Este ano'],['tudo','Tudo']];
@@ -341,14 +347,17 @@ function openForm(s){
    <label for="eData">Data</label><input id="eData" type="date" value="${esc(s.date)}">
    <div class="row"><div><label for="eIni">Início</label><input id="eIni" type="time" value="${esc(s.start)}"></div><div><label for="eFim">Término</label><input id="eFim" type="time" value="${esc(s.end)}"></div></div>
    <div class="row"><div><label for="eKi">KM inicial</label><input id="eKi" type="number" inputmode="numeric" value="${v(s.kmIni)}"></div><div><label for="eKf">KM final</label><input id="eKf" type="number" inputmode="numeric" value="${s.kmFim?esc(s.kmFim):''}"></div></div>
-   <div class="row"><div><label for="eVal">Valor recebido</label><input id="eVal" inputmode="decimal" value="${s.valor?esc(String(s.valor).replace('.',',')):''}"></div><div><label for="eOut">Outros gastos</label><input id="eOut" inputmode="decimal" value="${s.outros?esc(String(s.outros).replace('.',',')):''}"></div></div>
+   <div class="row"><div><label for="eVal">Valor recebido${s.valor2?' (app 1)':''}</label><input id="eVal" inputmode="decimal" value="${s.valor?esc(String(s.valor).replace('.',',')):''}"></div><div><label for="eOut">Outros gastos</label><input id="eOut" inputmode="decimal" value="${s.outros?esc(String(s.outros).replace('.',',')):''}"></div></div>
+   <div id="eVal2Wrap" ${s.valor2?'':'hidden'}><label for="eVal2">Valor recebido (app 2)</label><input id="eVal2" inputmode="decimal" value="${s.valor2?esc(String(s.valor2).replace('.',',')):''}"></div>
+   <button type="button" class="ghost" id="eAddApp2" style="width:100%;margin:2px 0 4px" ${s.valor2?'hidden':''}>+ Rodou em outro app também</button>
    <div class="row"><div><label for="eKml">KM/L do veículo</label><input id="eKml" inputmode="decimal" value="${esc(String(s.kml).replace('.',','))}"></div><div><label for="ePre">Gasolina R$/L</label><input id="ePre" inputmode="decimal" value="${esc(String(s.preco).replace('.',','))}"></div></div>
    <div class="prev" id="ePrev"></div>
    <div class="row" style="margin-top:14px">${isNew?'':'<button type="button" class="danger" id="eDel">Excluir</button>'}<button type="button" class="ghost" id="eCan">Voltar</button><button type="button" class="pri" id="eOk" style="width:auto">Salvar</button></div>`;
-  const read=()=>({id:s.id||'t'+Date.now(),date:$('#eData').value,start:$('#eIni').value,end:$('#eFim').value,kmIni:pn($('#eKi').value),kmFim:pn($('#eKf').value)||0,valor:pdec($('#eVal').value)||0,outros:pdec($('#eOut').value)||0,kml:pdec($('#eKml').value)||db.cfg.kml,preco:pdec($('#ePre').value)||db.cfg.preco,obs:s.obs||''});
+  const read=()=>({id:s.id||'t'+Date.now(),date:$('#eData').value,start:$('#eIni').value,end:$('#eFim').value,kmIni:pn($('#eKi').value),kmFim:pn($('#eKf').value)||0,valor:pdec($('#eVal').value)||0,valor2:(!$('#eVal2Wrap').hidden)?(pdec($('#eVal2').value)||0):0,outros:pdec($('#eOut').value)||0,kml:pdec($('#eKml').value)||db.cfg.kml,preco:pdec($('#ePre').value)||db.cfg.preco,obs:s.obs||''});
   const upd=()=>{$('#ePrev').innerHTML=prevHTML(read())};
   $('#dlgForm').querySelectorAll('input').forEach(i=>i.oninput=upd);upd();
   $('#eCan').onclick=()=>$('#dlg').close();
+  if($('#eAddApp2'))$('#eAddApp2').onclick=()=>{$('#eVal2Wrap').hidden=false;$('#eAddApp2').hidden=true;$('#eVal2').focus();upd()};
   if($('#eDel'))$('#eDel').onclick=()=>{$('#dlg').close();ask('Excluir este turno de '+fmtD(s.date)+'?','Excluir',()=>{db.shifts=db.shifts.filter(x=>x.id!==s.id);save();render();toast('Turno excluído')})};
   $('#eOk').onclick=()=>{const n=read();
     if(!n.date||!(n.kmIni>0)){toast('Preencha data e KM inicial');return}
@@ -362,7 +371,6 @@ function ask(msg,okTxt,fn){
   $('#dlgForm').innerHTML=`<p style="font-size:17px;margin-top:0">${esc(msg)}</p><div class="row"><button type="button" class="ghost" id="aNo">Voltar</button><button type="button" class="danger" id="aOk">${esc(okTxt)}</button></div>`;
   $('#aNo').onclick=()=>$('#dlg').close();$('#aOk').onclick=()=>{$('#dlg').close();fn()};$('#dlg').showModal()}
 $('#btnManual').onclick=()=>openForm(null);
-
 // ---- AJUSTES ----
 function renderCfg(){$('#cKml').value=db.cfg.kml;$('#cPreco').value=db.cfg.preco;$('#cMeta').value=db.cfg.meta}
 $('#btnSaveCfg').onclick=()=>{const k=pdec($('#cKml').value),p=pdec($('#cPreco').value),m=pdec($('#cMeta').value);
@@ -370,8 +378,8 @@ $('#btnSaveCfg').onclick=()=>{const k=pdec($('#cKml').value),p=pdec($('#cPreco')
   db.cfg={kml:k,preco:p,meta:m>0?m:0};const a=active();if(a){a.kml=k;a.preco=p}save();toast('Ajustes salvos')};
 function download(name,text,type){const b=new Blob([text],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 $('#btnCsv').onclick=()=>{const f=n=>isFinite(n)?String(Math.round(n*100)/100).replace('.',','):'';
-  const rows=[['DATA','INÍCIO','TÉRMINO','HORAS RODADAS','KM INICIAL','VALOR RECEBIDO','KM FINAL','KM RODADOS','R$ POR KM','KM/L DO VEÍCULO','LITROS','GASOLINA','GASTO POR DIA','OUTROS GASTOS','SALDO LÍQUIDO']];
-  done().slice().reverse().forEach(s=>{const c=calc(s);rows.push([fmtD(s.date),s.start,s.end,hm(c.min),s.kmIni,f(s.valor),s.kmFim,c.km,f(c.rpk),f(s.kml),f(c.litros),f(s.preco),f(c.gas),f(c.outros),f(c.liq)])});
+  const rows=[['DATA','INÍCIO','TÉRMINO','HORAS RODADAS','KM INICIAL','VALOR APP 1','VALOR APP 2','VALOR RECEBIDO','KM FINAL','KM RODADOS','R$ POR KM','KM/L DO VEÍCULO','LITROS','GASOLINA','GASTO POR DIA','OUTROS GASTOS','SALDO LÍQUIDO']];
+  done().slice().reverse().forEach(s=>{const c=calc(s);rows.push([fmtD(s.date),s.start,s.end,hm(c.min),s.kmIni,f(s.valor),f(s.valor2||0),f(c.total),s.kmFim,c.km,f(c.rpk),f(s.kml),f(c.litros),f(s.preco),f(c.gas),f(c.outros),f(c.liq)])});
   download('controle-motorista-'+today()+'.csv','﻿'+rows.map(r=>r.join(';')).join('\n'),'text/csv');toast('Planilha exportada')};
 $('#btnBak').onclick=()=>{download('backup-controle-motorista-'+today()+'.json',JSON.stringify(db),'application/json');toast('Backup gerado')};
 $('#btnRest').onclick=()=>$('#fileRest').click();
